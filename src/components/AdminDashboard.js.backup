@@ -1,0 +1,278 @@
+import React, { useState, useEffect } from 'react';
+import {
+  Container,
+  Paper,
+  Typography,
+  Box,
+  Button,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Chip,
+  Alert,
+  CircularProgress,
+  Tabs,
+  Tab,
+} from '@mui/material';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { adminService } from '../services/api';
+import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
+import LogoutIcon from '@mui/icons-material/Logout';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import CancelIcon from '@mui/icons-material/Cancel';
+import LockOpenIcon from '@mui/icons-material/LockOpen';
+
+const AdminDashboard = () => {
+  const navigate = useNavigate();
+  const { logout } = useAuth();
+  const [tabValue, setTabValue] = useState(0);
+  const [pendingUsers, setPendingUsers] = useState([]);
+  const [allUsers, setAllUsers] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  useEffect(() => {
+    if (tabValue === 0) {
+      fetchPendingUsers();
+    } else {
+      fetchAllUsers();
+    }
+  }, [tabValue]);
+
+  const fetchPendingUsers = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const response = await adminService.getPendingUsers();
+      setPendingUsers(response.data);
+    } catch (err) {
+      setError('Failed to fetch pending users');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchAllUsers = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const response = await adminService.getAllUsers();
+      setAllUsers(response.data);
+    } catch (err) {
+      setError('Failed to fetch users');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleApprove = async (userId) => {
+    try {
+      await adminService.approveUser(userId);
+      setSuccess('User approved successfully');
+      fetchPendingUsers();
+      setTimeout(() => setSuccess(''), 3000);
+    } catch (err) {
+      setError('Failed to approve user');
+    }
+  };
+
+  const handleReject = async (userId) => {
+    try {
+      await adminService.rejectUser(userId);
+      setSuccess('User rejected successfully');
+      fetchPendingUsers();
+      setTimeout(() => setSuccess(''), 3000);
+    } catch (err) {
+      setError('Failed to reject user');
+    }
+  };
+
+  const handleUnlock = async (userId) => {
+    try {
+      await adminService.unlockAccount(userId);
+      setSuccess('Account unlocked successfully');
+      fetchAllUsers();
+      setTimeout(() => setSuccess(''), 3000);
+    } catch (err) {
+      setError('Failed to unlock account');
+    }
+  };
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
+  return (
+    <Container maxWidth="lg">
+      <Box sx={{ mt: 4, mb: 4 }}>
+        <Paper elevation={3} sx={{ p: 4 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              <AdminPanelSettingsIcon sx={{ fontSize: 40, color: 'primary.main' }} />
+              <Typography variant="h4" component="h1">
+                Admin Dashboard
+              </Typography>
+            </Box>
+            <Button
+              variant="outlined"
+              color="error"
+              startIcon={<LogoutIcon />}
+              onClick={handleLogout}
+            >
+              Logout
+            </Button>
+          </Box>
+
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>
+              {error}
+            </Alert>
+          )}
+
+          {success && (
+            <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess('')}>
+              {success}
+            </Alert>
+          )}
+
+          <Tabs value={tabValue} onChange={(e, newValue) => setTabValue(newValue)} sx={{ mb: 3 }}>
+            <Tab label="Pending Approvals" />
+            <Tab label="All Users" />
+          </Tabs>
+
+          {loading ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
+              <CircularProgress />
+            </Box>
+          ) : (
+            <>
+              {tabValue === 0 && (
+                <TableContainer>
+                  <Table>
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Username</TableCell>
+                        <TableCell>Email</TableCell>
+                        <TableCell>Role</TableCell>
+                        <TableCell>Status</TableCell>
+                        <TableCell align="right">Actions</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {pendingUsers.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={5} align="center">
+                            No pending approvals
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        pendingUsers.map((user) => (
+                          <TableRow key={user.id}>
+                            <TableCell>{user.username}</TableCell>
+                            <TableCell>{user.email}</TableCell>
+                            <TableCell>
+                              <Chip label={user.role} size="small" color="primary" />
+                            </TableCell>
+                            <TableCell>
+                              <Chip label={user.status} size="small" color="warning" />
+                            </TableCell>
+                            <TableCell align="right">
+                              <Button
+                                size="small"
+                                variant="contained"
+                                color="success"
+                                startIcon={<CheckCircleIcon />}
+                                onClick={() => handleApprove(user.id)}
+                                sx={{ mr: 1 }}
+                              >
+                                Approve
+                              </Button>
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                color="error"
+                                startIcon={<CancelIcon />}
+                                onClick={() => handleReject(user.id)}
+                              >
+                                Reject
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
+
+              {tabValue === 1 && (
+                <TableContainer>
+                  <Table>
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Username</TableCell>
+                        <TableCell>Email</TableCell>
+                        <TableCell>Role</TableCell>
+                        <TableCell>Status</TableCell>
+                        <TableCell>Failed Attempts</TableCell>
+                        <TableCell align="right">Actions</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {allUsers.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={6} align="center">
+                            No users found
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        allUsers.map((user) => (
+                          <TableRow key={user.id}>
+                            <TableCell>{user.username}</TableCell>
+                            <TableCell>{user.email}</TableCell>
+                            <TableCell>
+                              <Chip label={user.role} size="small" color="primary" />
+                            </TableCell>
+                            <TableCell>
+                              <Chip
+                                label={user.status}
+                                size="small"
+                                color={user.status === 'APPROVED' ? 'success' : 'warning'}
+                              />
+                            </TableCell>
+                            <TableCell>{user.failedLoginAttempts || 0}</TableCell>
+                            <TableCell align="right">
+                              {user.lockedUntil && new Date(user.lockedUntil) > new Date() && (
+                                <Button
+                                  size="small"
+                                  variant="outlined"
+                                  color="warning"
+                                  startIcon={<LockOpenIcon />}
+                                  onClick={() => handleUnlock(user.id)}
+                                >
+                                  Unlock
+                                </Button>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
+            </>
+          )}
+        </Paper>
+      </Box>
+    </Container>
+  );
+};
+
+export default AdminDashboard;

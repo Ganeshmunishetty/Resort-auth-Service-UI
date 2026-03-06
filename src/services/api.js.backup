@@ -1,0 +1,52 @@
+import axios from 'axios';
+
+const API_BASE_URL = 'http://localhost:8081/api';
+
+const api = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+// Add token to requests if available
+api.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem('token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
+
+// Auth Services
+export const authService = {
+  register: (userData, role = 'user') => 
+    api.post(`/auth/register/${role}`, userData),
+  
+  login: (credentials, role = 'user') => 
+    api.post(`/auth/login/${role}`, credentials),
+  
+  forgotPassword: (email) => 
+    api.post('/auth/forgot-password', { email }),
+  
+  resetPassword: (token, newPassword, confirmPassword) => 
+    api.post('/auth/reset-password', { token, newPassword, confirmPassword }),
+};
+
+// Admin Services
+export const adminService = {
+  getPendingUsers: () => api.get('/admin/users/pending'),
+  
+  approveUser: (userId) => api.post(`/admin/users/${userId}/approve`),
+  
+  rejectUser: (userId) => api.post(`/admin/users/${userId}/reject`),
+  
+  getAllUsers: () => api.get('/admin/users'),
+  
+  unlockAccount: (userId) => api.post(`/admin/users/${userId}/unlock`),
+};
+
+export default api;
